@@ -1,0 +1,4 @@
+name: "tinyshakespeare"
+url: "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"
+train_split_ratio: 0.9
+type: "text_corpus"

@@ -1,0 +1,15 @@
+batch_size: 64
+learning_rate: 5.0e-4
+min_lr: 5.0e-5
+warmup_iters: 200
+max_iters: 15000
+eval_interval: 200
+eval_iters: 100
+early_stopping_patience: 20
+weight_decay: 0.1
+grad_clip_norm: 1.0
+checkpoint_dir: "checkpoints"
+seed: 1337
+wandb:
+  project: "neural-mechanics"
+  entity: null

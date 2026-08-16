@@ -1,0 +1,12 @@
+name: "MiniBERT-MLM"
+architecture: "encoder_only"
+type: "masked"
+n_embd: 128
+n_head: 4
+n_layer: 3
+block_size: 128
+dropout: 0.1
+activation: "GELU"
+weight_tying: true
+init_std: 0.02
+mask_probability: 0.15

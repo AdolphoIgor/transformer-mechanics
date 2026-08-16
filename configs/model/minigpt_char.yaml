@@ -1,0 +1,12 @@
+name: "MiniGPT-Char-Baseline"
+architecture: "decoder_only"
+type: "causal"
+n_embd: 384
+n_head: 6
+n_layer: 6
+block_size: 256
+dropout: 0.2
+activation: "ReLU"
+weight_tying: false
+init_std: null
+temperature: 1.0

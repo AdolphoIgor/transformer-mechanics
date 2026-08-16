@@ -1,0 +1,13 @@
+type: "bbpe"
+vocab_size: 512
+special_tokens:
+  - "<s>"
+  - "<pad>"
+  - "</s>"
+  - "<unk>"
+  - "<mask>"
+pad_token: "<pad>"
+sos_token: "<s>"
+eos_token: "</s>"
+mask_token: "<mask>"
+artifact_dir: "artifacts/bbpe_512"

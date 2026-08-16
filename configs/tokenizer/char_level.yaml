@@ -1,0 +1,10 @@
+type: "char"
+special_tokens:
+  - "[MASK]"
+  - "<pad>"
+  - "<s>"
+  - "</s>"
+pad_token: "<pad>"
+sos_token: "<s>"
+eos_token: "</s>"
+mask_token: "[MASK]"

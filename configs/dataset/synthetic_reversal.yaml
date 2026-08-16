@@ -1,0 +1,5 @@
+name: "synthetic_reversal"
+alphabet: " .ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+block_size: 16
+train_split_ratio: 0.9
+type: "synthetic_seq2seq"
