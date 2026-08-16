@@ -11,8 +11,8 @@ from src.models.architectures.bigram import BigramLanguageModel
 from src.models.architectures.minibert import MiniBERT
 from src.models.architectures.minigpt import MiniGPT
 from src.models.architectures.minit5 import MiniT5
-from src.tokenizers.bbpe import BBPETokenizer
-from src.tokenizers.char_tokenizer import CharacterTokenizer
+from src.tokenization.bbpe import BBPETokenizer
+from src.tokenization.char_tokenizer import CharacterTokenizer
 import wandb
 
 

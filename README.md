@@ -95,6 +95,9 @@ transformer-mechanics/
 ```bash
 git clone [https://github.com/AdolphoIgor/transformer-mechanics.git](https://github.com/AdolphoIgor/transformer-mechanics.git)
 cd transformer-mechanics
+python -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
 pip install -r requirements.txt
 
 ```
@@ -118,9 +121,5 @@ python src/train.py \
   --vocab_size 512 \
   --activation GELU \
   --weight_tying
-
-```
-
-```
 
 ```

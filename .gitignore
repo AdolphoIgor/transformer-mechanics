@@ -27,3 +27,6 @@ checkpoints/
 *.ruff_cache
 
 orchestrator/logs/
+
+# W&B
+wandb
