@@ -186,7 +186,7 @@ def main():
 
     # Inicialização W&B
     wandb.init(
-        project="neural-mechanics",
+        project="transformer-mechanics",
         name=f"{args.model_type}_{args.tokenizer_type}_vocab{vocab_size}",
         config=vars(args),
     )

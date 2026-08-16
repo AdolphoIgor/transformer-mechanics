@@ -11,5 +11,5 @@ grad_clip_norm: 1.0
 checkpoint_dir: "checkpoints"
 seed: 1337
 wandb:
-  project: "neural-mechanics"
+  project: "transformer-mechanics"
   entity: null

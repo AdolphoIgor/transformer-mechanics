@@ -1,4 +1,4 @@
-# Neural-Mechanics: Foundational Transformer Architectures & Tensor Mechanics
+# transformer-mechanics: Foundational Transformer Architectures & Tensor Mechanics
 
 Empirical investigation and architectural benchmark suite for training Transformer models from scratch under critical data constraints (~1MB TinyShakespeare corpus).
 
@@ -28,7 +28,7 @@ This repository implements, regularizes, and evaluates fundamental attention-bas
 ## Repository Architecture
 
 ```text
-Neural-Mechanics/
+transformer-mechanics/
 ├── configs/            # Declarative experiment parameters (YAML)
 ├── src/
 │   ├── tokenizers/     # Base, CharTokenizer, and BBPETokenizer
@@ -42,7 +42,7 @@ Neural-Mechanics/
 ├── notebooks/          # Headless GPU execution runners
 └── checkpoints/        # Persisted best snapshots only
 
-Neural-Mechanics/
+transformer-mechanics/
 ├── configs/
 │   ├── dataset/
 │   │   ├── tinyshakespeare.yaml          # Ingestão de texto bruto (1MB)
@@ -93,8 +93,8 @@ Neural-Mechanics/
 ### 1. Installation
 
 ```bash
-git clone [https://github.com/AdolphoIgor/Neural-Mechanics.git](https://github.com/AdolphoIgor/Neural-Mechanics.git)
-cd Neural-Mechanics
+git clone [https://github.com/AdolphoIgor/transformer-mechanics.git](https://github.com/AdolphoIgor/transformer-mechanics.git)
+cd transformer-mechanics
 pip install -r requirements.txt
 
 ```
