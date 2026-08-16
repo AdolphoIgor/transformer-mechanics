@@ -106,7 +106,7 @@ pip install -r requirements.txt
 
 ```bash
 # MiniGPT with Byte-Level BPE, GELU, and Weight Tying
-python src/train.py \
+PYTHONPATH=. python src/train.py \
   --model_type minigpt \
   --tokenizer_type bbpe \
   --vocab_size 512 \
@@ -115,7 +115,7 @@ python src/train.py \
   --temperature 0.7
 
 # MiniT5 Sequence-to-Sequence with Cross-Attention
-python src/train.py \
+PYTHONPATH=. python src/train.py \
   --model_type minit5 \
   --tokenizer_type bbpe \
   --vocab_size 512 \
