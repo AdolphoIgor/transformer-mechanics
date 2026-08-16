@@ -18,6 +18,7 @@ datasets/
 # Models
 models/
 checkpoints/
+artifacts/
 
 # IDEs
 .vscode/
