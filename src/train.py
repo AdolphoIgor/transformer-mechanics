@@ -1,208 +1,158 @@
 import argparse
+import json
 import os
-import requests
+import sys
+from dotenv import load_dotenv
+
+load_dotenv()
+
 import torch
-from src.data.causal_dataset import CausalDataset
-from src.data.masked_dataset import MaskedDataset
-from src.data.seq2seq_dataset import Seq2SeqDataset
+from src.data.loader import DataManager
 from src.engine.inference import generate_autoregressive, generate_seq2seq
 from src.engine.scheduler import CosineWarmupScheduler
-from src.models.architectures.bigram import BigramLanguageModel
-from src.models.architectures.minibert import MiniBERT
-from src.models.architectures.minigpt import MiniGPT
-from src.models.architectures.minit5 import MiniT5
+from src.models.factory import ModelFactory
 from src.tokenization.bbpe import BBPETokenizer
 from src.tokenization.char_tokenizer import CharacterTokenizer
 import wandb
 
 
-def parse_args():
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--model_type",
-        type=str,
-        default="minigpt",
-        choices=["bigram", "minigpt", "minibert", "minit5"],
-    )
-    parser.add_argument(
-        "--tokenizer_type",
-        type=str,
-        default="bbpe",
-        choices=["char", "bbpe"],
-    )
-    parser.add_argument("--vocab_size", type=int, default=512)
-    parser.add_argument("--batch_size", type=int, default=64)
-    parser.add_argument("--block_size", type=int, default=256)
-    parser.add_argument("--n_embd", type=int, default=128)
-    parser.add_argument("--n_head", type=int, default=4)
-    parser.add_argument("--n_layer", type=int, default=4)
-    parser.add_argument("--dropout", type=float, default=0.2)
-    parser.add_argument(
-        "--activation", type=str, default="GELU", choices=["GELU", "ReLU"]
-    )
-    parser.add_argument("--weight_tying", action="store_true", default=True)
-    parser.add_argument("--max_iters", type=int, default=5000)
-    parser.add_argument("--eval_interval", type=int, default=200)
-    parser.add_argument("--early_stopping_patience", type=int, default=20)
-    parser.add_argument("--learning_rate", type=float, default=5e-4)
-    parser.add_argument("--min_lr", type=float, default=5e-5)
-    parser.add_argument("--warmup_iters", type=int, default=200)
-    parser.add_argument("--temperature", type=float, default=0.7)
+def load_experiments_registry(config_path: str = "configs/experiments.json") -> dict:
+    if not os.path.exists(config_path):
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    with open(config_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def prompt_user_selection(experiments: list[dict]) -> dict:
+    print("\n=======================================================")
+    print("             NEURAL-MECHANICS TRAINING MENU             ")
+    print("=======================================================")
+    print(f"{'#':<4} {'ID':<30} {'Model Architecture':<18} {'Dataset'}")
+    print("-" * 75)
+    for idx, exp in enumerate(experiments, start=1):
+        arch = exp["model"].get("architecture", "unknown")
+        ds_type = exp["dataset"].get("type", "unknown")
+        print(f"[{idx}]  {exp['id']:<30} {arch:<18} {ds_type}")
+    print("=" * 75)
+
+    while True:
+        try:
+            choice = input(f"Select an experiment preset [1-{len(experiments)}] (or 'q' to abort): ").strip()
+            if choice.lower() == 'q':
+                print("Execution aborted by user.")
+                sys.exit(0)
+            idx = int(choice) - 1
+            if 0 <= idx < len(experiments):
+                selected = experiments[idx]
+                print(f"\n[+] Selected Experiment: {selected['name']}")
+                print(f"[+] Description: {selected['description']}\n")
+                return selected
+            print(f"Please enter a valid index between 1 and {len(experiments)}.")
+        except ValueError:
+            print("Invalid input. Enter a valid number.")
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Neural-Mechanics Training Engine")
+    parser.add_argument("--config", type=str, default="configs/experiments.json", help="Path to experiments.json")
+    parser.add_argument("--experiment", type=str, default=None, help="Target experiment ID for headless execution")
+    parser.add_argument("--list", action="store_true", help="List all available experiments in registry and exit")
     return parser.parse_args()
 
 
 def main():
-    args = parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    args = parse_arguments()
+    registry = load_experiments_registry(args.config)
+    experiments = registry.get("experiments", [])
 
-    # Ingestão de Dados
-    url = "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"
-    text = requests.get(url).text
+    if len(experiments) == 0:
+        raise ValueError(f"No experiment presets found in {args.config}")
 
-    # Tokenização
-    if args.tokenizer_type == "char":
-        tokenizer = CharacterTokenizer(
-            text, special_tokens=["[MASK]", "<pad>", "<s>", "</s>"]
-        )
-        encoded_data = tokenizer.encode(text)
+    if args.list:
+        print("Available experiments in registry:")
+        for exp in experiments:
+            print(f" - {exp['id']}: {exp['name']}")
+        return
+
+    if args.experiment:
+        selected_exp = next((e for e in experiments if e["id"] == args.experiment), None)
+        if selected_exp is None:
+            raise ValueError(f"Experiment ID '{args.experiment}' not found in {args.config}")
     else:
-        tokenizer = BBPETokenizer(vocab_size=args.vocab_size)
-        tokenizer.train_from_corpus([text])
-        encoded_data = tokenizer.encode(text)
+        selected_exp = prompt_user_selection(experiments)
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Executing on hardware device: {device}")
+
+    raw_text = DataManager.load_raw_text(selected_exp["dataset"])
+    tok_cfg = selected_exp["tokenizer"]
+
+    if tok_cfg["type"] == "bbpe":
+        tokenizer = BBPETokenizer(
+            vocab_size=tok_cfg.get("vocab_size", 512),
+            special_tokens=tok_cfg.get("special_tokens"),
+        )
+        tokenizer.train_from_corpus([raw_text])
+    else:
+        tokenizer = CharacterTokenizer(
+            corpus=raw_text,
+            special_tokens=tok_cfg.get("special_tokens"),
+        )
 
     vocab_size = tokenizer.get_vocab_size()
-    split_idx = int(0.9 * len(encoded_data))
+    block_size = selected_exp["model"].get("block_size", 128)
+    batch_size = selected_exp["training"]["batch_size"]
 
-    # Construção do Modelo
-    if args.model_type == "bigram":
-        model = BigramLanguageModel(vocab_size).to(device)
-    elif args.model_type == "minigpt":
-        model = MiniGPT(
-            vocab_size=vocab_size,
-            n_embd=args.n_embd,
-            n_head=args.n_head,
-            n_layer=args.n_layer,
-            block_size=args.block_size,
-            dropout=args.dropout,
-            activation=args.activation,
-            weight_tying=args.weight_tying,
-        ).to(device)
-    elif args.model_type == "minibert":
-        model = MiniBERT(
-            vocab_size=vocab_size,
-            n_embd=args.n_embd,
-            n_head=args.n_head,
-            n_layer=args.n_layer,
-            block_size=args.block_size,
-            dropout=args.dropout,
-            activation=args.activation,
-            weight_tying=args.weight_tying,
-        ).to(device)
-    elif args.model_type == "minit5":
-        model = MiniT5(
-            vocab_size=vocab_size,
-            n_embd=args.n_embd,
-            n_head=args.n_head,
-            n_layer=args.n_layer,
-            block_size=args.block_size,
-            dropout=args.dropout,
-            activation=args.activation,
-            weight_tying=args.weight_tying,
-        ).to(device)
+    train_ds, val_ds = DataManager.create_datasets(
+        dataset_cfg=selected_exp["dataset"],
+        tokenizer=tokenizer,
+        block_size=block_size,
+        batch_size=batch_size,
+        device=device,
+    )
 
+    pad_id = getattr(tokenizer, "pad_token_id", 0)
+    model = ModelFactory.build(
+        model_cfg=selected_exp["model"],
+        vocab_size=vocab_size,
+        pad_token_id=pad_id,
+    ).to(device)
+
+    train_cfg = selected_exp["training"]
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=args.learning_rate, weight_decay=0.1
+        model.parameters(),
+        lr=train_cfg["learning_rate"],
+        weight_decay=train_cfg.get("weight_decay", 0.01),
     )
     scheduler = CosineWarmupScheduler(
-        args.learning_rate, args.min_lr, args.warmup_iters, args.max_iters
+        learning_rate=train_cfg["learning_rate"],
+        min_lr=train_cfg.get("min_lr", 1e-5),
+        warmup_iters=train_cfg.get("warmup_iters", 100),
+        max_iters=train_cfg["max_iters"],
     )
 
-    # Datasets
-    if args.model_type in ["bigram", "minigpt"]:
-        train_ds = CausalDataset(
-            encoded_data[:split_idx], args.block_size, args.batch_size, device
-        )
-        val_ds = CausalDataset(
-            encoded_data[split_idx:], args.block_size, args.batch_size, device
-        )
-    elif args.model_type == "minibert":
-        mask_id = (
-            tokenizer.stoi.get("[MASK]")
-            if args.tokenizer_type == "char"
-            else tokenizer.token_to_id("<mask>")
-        )
-        train_ds = MaskedDataset(
-            encoded_data[:split_idx],
-            args.block_size,
-            args.batch_size,
-            mask_id,
-            device,
-        )
-        val_ds = MaskedDataset(
-            encoded_data[split_idx:],
-            args.block_size,
-            args.batch_size,
-            mask_id,
-            device,
-        )
-    elif args.model_type == "minit5":
-        lines = [
-            tokenizer.encode(line.strip())
-            for line in text.split("\n")
-            if len(line.strip()) > 0
-        ]
-        pairs = [
-            (lines[i], lines[i + 1])
-            for i in range(len(lines) - 1)
-            if len(lines[i]) > 0 and len(lines[i + 1]) > 0
-        ]
-        n_pairs = int(0.9 * len(pairs))
-        pad_id = (
-            tokenizer.stoi.get("<pad>")
-            if args.tokenizer_type == "char"
-            else tokenizer.token_to_id("<pad>")
-        )
-        sos_id = (
-            tokenizer.stoi.get("<s>")
-            if args.tokenizer_type == "char"
-            else tokenizer.token_to_id("<s>")
-        )
-        train_ds = Seq2SeqDataset(
-            pairs[:n_pairs],
-            args.block_size,
-            args.batch_size,
-            pad_id,
-            sos_id,
-            device,
-        )
-        val_ds = Seq2SeqDataset(
-            pairs[n_pairs:],
-            args.block_size,
-            args.batch_size,
-            pad_id,
-            sos_id,
-            device,
-        )
-
-    # Inicialização W&B
+    wandb_cfg = selected_exp.get("wandb", {})
     wandb.init(
-        project="transformer-mechanics",
-        name=f"{args.model_type}_{args.tokenizer_type}_vocab{vocab_size}",
-        config=vars(args),
+        project=wandb_cfg.get("project", "neural-mechanics"),
+        name=selected_exp["id"],
+        config=selected_exp,
+        tags=wandb_cfg.get("tags", []),
     )
 
     best_val_loss = float("inf")
     patience_counter = 0
     checkpoint_dir = "checkpoints"
     os.makedirs(checkpoint_dir, exist_ok=True)
+    is_seq2seq = selected_exp["model"].get("architecture") == "encoder_decoder"
 
-    # Loop de Treinamento
-    for step in range(args.max_iters):
+    print(f"Starting training run: {selected_exp['name']}")
+
+    for step in range(train_cfg["max_iters"]):
         lr = scheduler.get_lr(step)
         for pg in optimizer.param_groups:
             pg["lr"] = lr
 
-        if args.model_type == "minit5":
+        if is_seq2seq:
             x_enc, x_dec, y = train_ds.get_batch()
             logits, loss = model(x_enc, x_dec, y)
         else:
@@ -211,14 +161,19 @@ def main():
 
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(
+            model.parameters(),
+            train_cfg.get("grad_clip_norm", 1.0),
+        )
         optimizer.step()
 
-        if step % args.eval_interval == 0 or step == args.max_iters - 1:
+        if step % train_cfg["eval_interval"] == 0 or step == train_cfg["max_iters"] - 1:
             model.eval()
+            eval_iters = train_cfg.get("eval_iters", 100)
             with torch.no_grad():
-                val_losses = torch.zeros(100)
-                for k in range(100):
-                    if args.model_type == "minit5":
+                val_losses = torch.zeros(eval_iters)
+                for k in range(eval_iters):
+                    if is_seq2seq:
                         vx_enc, vx_dec, vy = val_ds.get_batch()
                         _, vloss = model(vx_enc, vx_dec, vy)
                     else:
@@ -233,28 +188,37 @@ def main():
                     "step": step,
                     "train/loss": loss.item(),
                     "val/loss": val_loss,
-                    "lr": lr,
+                    "train/learning_rate": lr,
                 }
             )
 
             print(
-                f"Passo {step:05d} | Train: {loss.item():.4f} | Val: {val_loss:.4f} | LR: {lr:.2e}"
+                f"Step {step:05d} | Train Loss: {loss.item():.4f} | Val Loss: {val_loss:.4f} | LR: {lr:.2e}"
             )
 
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
                 patience_counter = 0
+                ckpt_path = os.path.join(checkpoint_dir, f"{selected_exp['id']}_best.pt")
                 torch.save(
-                    model.state_dict(),
-                    os.path.join(checkpoint_dir, f"{args.model_type}_best.pt"),
+                    {
+                        "step": step,
+                        "model_state_dict": model.state_dict(),
+                        "optimizer_state_dict": optimizer.state_dict(),
+                        "val_loss": best_val_loss,
+                        "config": selected_exp,
+                    },
+                    ckpt_path,
                 )
+                print(f"   [+] Saved record snapshot: {ckpt_path}")
             else:
                 patience_counter += 1
-                if patience_counter >= args.early_stopping_patience:
-                    print(f"Early stopping acionado no passo {step}.")
+                if patience_counter >= train_cfg["early_stopping_patience"]:
+                    print(f"Early stopping triggered at step {step}.")
                     break
 
     wandb.finish()
+    print(f"Training run completed. Best Validation Loss: {best_val_loss:.4f}")
 
 
 if __name__ == "__main__":

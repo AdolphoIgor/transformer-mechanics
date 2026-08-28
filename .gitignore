@@ -1,9 +1,13 @@
-# Environments
-.env
-.venv
+# Virtual Environment
+.venv/
 env/
 venv/
 ENV/
+*.pyc
+
+# Local Environment Secrets
+.env
+.env.local
 
 # Python
 __pycache__/
@@ -14,6 +18,7 @@ __pycache__/
 # Data
 data/
 datasets/
+data/*.txt
 
 # Models
 models/

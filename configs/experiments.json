@@ -1,0 +1,219 @@
+{
+  "experiments": [
+    {
+      "id": "minigpt_bbpe_shakespeare",
+      "name": "MiniGPT (Byte-Level BPE, GELU, Weight Tying) on TinyShakespeare",
+      "description": "Autoregressive decoder-only transformer with 512-token BBPE and symmetric weight tying.",
+      "dataset": {
+        "type": "url",
+        "source": "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt",
+        "cache_path": "data/tinyshakespeare.txt",
+        "task": "causal",
+        "train_split": 0.9
+      },
+      "tokenizer": {
+        "type": "bbpe",
+        "vocab_size": 512,
+        "special_tokens": ["<s>", "<pad>", "</s>", "<unk>", "<mask_token>"]
+      },
+      "model": {
+        "architecture": "decoder_only",
+        "n_embd": 128,
+        "n_head": 4,
+        "n_layer": 4,
+        "block_size": 256,
+        "dropout": 0.3,
+        "activation": "GELU",
+        "weight_tying": true,
+        "init_std": 0.02
+      },
+      "training": {
+        "batch_size": 64,
+        "learning_rate": 0.0005,
+        "min_lr": 0.00005,
+        "warmup_iters": 200,
+        "max_iters": 5000,
+        "eval_interval": 200,
+        "eval_iters": 100,
+        "early_stopping_patience": 20,
+        "weight_decay": 0.1,
+        "grad_clip_norm": 1.0,
+        "temperature": 0.7
+      },
+      "wandb": {
+        "project": "neural-mechanics",
+        "tags": ["minigpt", "bbpe", "shakespeare", "causal"]
+      }
+    },
+    {
+      "id": "minit5_seq2seq_shakespeare",
+      "name": "MiniT5 (Seq2Seq Next-Line Prediction) on TinyShakespeare",
+      "description": "Encoder-Decoder with Cross-Attention and triple weight tying on dialogue pairs.",
+      "dataset": {
+        "type": "url",
+        "source": "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt",
+        "cache_path": "data/tinyshakespeare.txt",
+        "task": "seq2seq",
+        "train_split": 0.9
+      },
+      "tokenizer": {
+        "type": "bbpe",
+        "vocab_size": 512,
+        "special_tokens": ["<pad>", "<s>", "</s>", "<unk>"]
+      },
+      "model": {
+        "architecture": "encoder_decoder",
+        "n_embd": 128,
+        "n_head": 4,
+        "n_layer": 4,
+        "block_size": 128,
+        "dropout": 0.3,
+        "activation": "GELU",
+        "weight_tying": true,
+        "init_std": 0.02
+      },
+      "training": {
+        "batch_size": 64,
+        "learning_rate": 0.0005,
+        "min_lr": 0.00005,
+        "warmup_iters": 200,
+        "max_iters": 5000,
+        "eval_interval": 200,
+        "eval_iters": 100,
+        "early_stopping_patience": 20,
+        "weight_decay": 0.1,
+        "grad_clip_norm": 1.0,
+        "temperature": 0.7
+      },
+      "wandb": {
+        "project": "neural-mechanics",
+        "tags": ["minit5", "seq2seq", "bbpe", "shakespeare"]
+      }
+    },
+    {
+      "id": "minibert_mlm_shakespeare",
+      "name": "MiniBERT (Masked Language Model) on TinyShakespeare",
+      "description": "Bidirectional encoder trained with 15% stochastic masking.",
+      "dataset": {
+        "type": "url",
+        "source": "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt",
+        "cache_path": "data/tinyshakespeare.txt",
+        "task": "masked",
+        "train_split": 0.9
+      },
+      "tokenizer": {
+        "type": "char",
+        "special_tokens": ["[MASK]", "<pad>", "<s>", "</s>"]
+      },
+      "model": {
+        "architecture": "encoder_only",
+        "n_embd": 128,
+        "n_head": 4,
+        "n_layer": 3,
+        "block_size": 128,
+        "dropout": 0.1,
+        "activation": "GELU",
+        "weight_tying": true,
+        "init_std": 0.02
+      },
+      "training": {
+        "batch_size": 32,
+        "learning_rate": 0.001,
+        "min_lr": 0.0001,
+        "warmup_iters": 100,
+        "max_iters": 3000,
+        "eval_interval": 300,
+        "eval_iters": 100,
+        "early_stopping_patience": 15,
+        "weight_decay": 0.01,
+        "grad_clip_norm": 1.0,
+        "temperature": 1.0
+      },
+      "wandb": {
+        "project": "neural-mechanics",
+        "tags": ["minibert", "mlm", "char", "shakespeare"]
+      }
+    },
+    {
+      "id": "bigram_baseline_shakespeare",
+      "name": "Bigram Baseline on TinyShakespeare",
+      "description": "Zero-attention linear lookup table benchmark.",
+      "dataset": {
+        "type": "url",
+        "source": "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt",
+        "cache_path": "data/tinyshakespeare.txt",
+        "task": "causal",
+        "train_split": 0.9
+      },
+      "tokenizer": {
+        "type": "char",
+        "special_tokens": []
+      },
+      "model": {
+        "architecture": "bigram"
+      },
+      "training": {
+        "batch_size": 64,
+        "learning_rate": 0.001,
+        "min_lr": 0.0001,
+        "warmup_iters": 50,
+        "max_iters": 3000,
+        "eval_interval": 100,
+        "eval_iters": 100,
+        "early_stopping_patience": 20,
+        "weight_decay": 0.0,
+        "grad_clip_norm": 1.0,
+        "temperature": 1.0
+      },
+      "wandb": {
+        "project": "neural-mechanics",
+        "tags": ["bigram", "baseline", "char"]
+      }
+    },
+    {
+      "id": "minit5_synthetic_reversal",
+      "name": "MiniT5 on Synthetic String Reversal Task",
+      "description": "Sequence-to-sequence test on string inversion logic.",
+      "dataset": {
+        "type": "synthetic",
+        "source": "string_reversal",
+        "alphabet": " .ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "sample_count": 10000,
+        "task": "seq2seq",
+        "train_split": 0.9
+      },
+      "tokenizer": {
+        "type": "char",
+        "special_tokens": ["<pad>", "<s>", "</s>"]
+      },
+      "model": {
+        "architecture": "encoder_decoder",
+        "n_embd": 128,
+        "n_head": 4,
+        "n_layer": 3,
+        "block_size": 16,
+        "dropout": 0.1,
+        "activation": "ReLU",
+        "weight_tying": false,
+        "init_std": 0.02
+      },
+      "training": {
+        "batch_size": 64,
+        "learning_rate": 0.001,
+        "min_lr": 0.0001,
+        "warmup_iters": 100,
+        "max_iters": 3000,
+        "eval_interval": 300,
+        "eval_iters": 100,
+        "early_stopping_patience": 15,
+        "weight_decay": 0.01,
+        "grad_clip_norm": 1.0,
+        "temperature": 1.0
+      },
+      "wandb": {
+        "project": "neural-mechanics",
+        "tags": ["minit5", "synthetic", "reversal"]
+      }
+    }
+  ]
+}

@@ -1,125 +1,59 @@
-# transformer-mechanics: Foundational Transformer Architectures & Tensor Mechanics
+# Neural-Mechanics: Foundational Transformer Architectures & Tensor Mechanics
 
-Empirical investigation and architectural benchmark suite for training Transformer models from scratch under critical data constraints (~1MB TinyShakespeare corpus).
-
-## Overview & Empirical Highlights
-
-This repository implements, regularizes, and evaluates fundamental attention-based architectures in pure PyTorch:
-* **Capacity Paradox Mitigation**: Resolving representational sparsity and severe overfitting on limited corpora.
-* **Tokenization Paradigms**: Byte-Level BPE (BBPE) with constrained vocabulary (512 tokens) vs Character-level lookup.
-* **Structural Regularization**: Symmetric Weight Tying across embeddings and LM heads to reduce parameter volume by ~50%.
-* **Activation Dynamics**: Gaussian Error Linear Units (GELU) to stabilize residual error flow over standard ReLU.
-* **Numerical Stabilization**: Normal weight initialization ($\mu=0.0, \sigma=0.02$) paired with Cosine Annealing and Linear Warmup.
+An empirical research suite and benchmarking framework for training, regularizing, and evaluating foundational attention-based neural architectures from scratch in pure PyTorch.
 
 ---
 
-## Architectural Benchmark Matrix
+## Architectural Benchmarks & Empirical Matrix
 
-| Model | Paradigm | Attention Type | Tokenizer | Weight Tying | Activation | Params | Best Val Loss | Tracking |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Bigram-Baseline** | Lookup | None | Char (65) | No | None | ~4.2K | 2.6585 | [W&B Run](https://wandb.ai) |
-| **MiniGPT-Char** | Decoder | Causal Self-Attn | Char (65) | No | ReLU | ~0.85M | 2.1400 | [W&B Run](https://wandb.ai) |
-| **MiniGPT-BBPE** | Decoder | Causal Self-Attn | BBPE (512) | Shared (Emb $\leftrightarrow$ Head) | GELU | ~0.78M | 2.7543 | [W&B Run](https://wandb.ai) |
-| **MiniBERT-MLM** | Encoder | Bidirectional | Char + [MASK] | Shared | GELU | ~0.65M | 0.2583 | [W&B Run](https://wandb.ai) |
-| **MiniT5-Seq2Seq** | Enc-Dec | Cross-Attention | BBPE (512) | Triad (Enc/Dec/Head) | GELU | ~1.15M | 1.6820 | [W&B Run](https://wandb.ai) |
+The repository evaluates structural solutions to the **Capacity Paradox**—the tendency of autoregressive attention models to overfit and exhibit severe representational sparsity when exposed to critical data scarcity (~1MB raw text).
+
+| Experiment ID | Architecture | Paradigm | Attention Mechanism | Tokenizer | Weight Tying | Activation | Baseline Val Loss |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `bigram_baseline_shakespeare` | Bigram | Lookup | None (Direct Projection) | Character (65) | None | None | 2.6585 |
+| `minigpt_bbpe_shakespeare` | MiniGPT | Causal LM | Causal Multi-Head Attention | Byte-Level BPE (512) | Shared (Embedding $\leftrightarrow$ LM Head) | GELU | 2.7543 |
+| `minit5_seq2seq_shakespeare` | MiniT5 | Seq2Seq | Bidirectional Enc + Causal/Cross Dec | Byte-Level BPE (512) | Triad (Enc/Dec/Head) | GELU | 1.6820 |
+| `minibert_mlm_shakespeare` | MiniBERT | Masked LM | Bidirectional Attention | Char + `[MASK]` | Shared (Embedding $\leftrightarrow$ LM Head) | GELU | 0.2583 |
+| `minit5_synthetic_reversal` | MiniT5 | Seq2Seq | Bidirectional Enc + Causal/Cross Dec | Character (28) | None | ReLU | 0.0012 |
 
 ---
 
-## Repository Architecture
+## Key Technical Implementations
+
+* **Decoupled Configuration Ecosystem:** All dataset endpoints, tokenizer parameters, layer dimensions, and training hyperparameters are isolated in declarative registries (`configs/experiments.json`), ensuring zero hardcoded values in execution scripts.
+* **Tokenization Optimization:** Custom Byte-Level Byte Pair Encoding (BBPE) with vocabulary compression (512 tokens) to internalize syntactic delimiters and prevent orthographic fragmentation.
+* **Structural Regularization:** Exact tensor coupling (Weight Tying) between input embedding tables and output linear projection heads, reducing total trainable parameters by up to 50%.
+* **Gradient Stabilization:** Gaussian Error Linear Units (GELU) paired with Cosine Annealing with Linear Warmup to mitigate dead neuron saturation and numerical drift.
+* **Snapshot Governance:** Strict Early Stopping logic monitoring validation loss with zero disk bloat (only historical best checkpoints are persisted).
+
+---
+
+## Repository Structure
 
 ```text
-transformer-mechanics/
-├── configs/            # Declarative experiment parameters (YAML)
-├── src/
-│   ├── tokenizers/     # Base, CharTokenizer, and BBPETokenizer
-│   ├── models/
-│   │   ├── layers/     # AttentionHead, MultiHeadAttention, Blocks, Embeddings
-│   │   ├── architectures/ # Bigram, MiniGPT, MiniBERT, MiniT5
-│   │   └── factory.py  # Model instantiation factory
-│   ├── data/           # Causal, Masked (MLM), and Seq2Seq loaders
-│   ├── engine/         # Schedulers, Inference (Temperature/Top-K), Trainer
-│   └── train.py        # Central CLI entrypoint
-├── notebooks/          # Headless GPU execution runners
-└── checkpoints/        # Persisted best snapshots only
-
-transformer-mechanics/
+Neural-Mechanics/
 ├── configs/
-│   ├── dataset/
-│   │   ├── tinyshakespeare.yaml          # Ingestão de texto bruto (1MB)
-│   │   └── synthetic_reversal.yaml       # Inversão de strings sintéticas (MiniT5 Char)
-│   ├── tokenizer/
-│   │   ├── bbpe_512.yaml                 # Byte-Level BPE (Vocab 512, special tokens)
-│   │   └── char_level.yaml               # Alfabeto char-level (65 chars + MASK)
-│   ├── model/
-│   │   ├── bigram.yaml                   # Baseline linear
-│   │   ├── minigpt_char.yaml             # Ablação 1: Decoder Char + ReLU
-│   │   ├── minigpt_bbpe.yaml             # Ablação 2: Decoder BBPE + GELU + Weight Tying
-│   │   ├── minibert_mlm.yaml             # Ablação 3: Encoder Bidirecional + 15% MASK
-│   │   └── minit5_seq2seq.yaml           # Ablação 4: Seq2Seq com Cross-Attention
-│   └── train_default.yaml                # Cosine Warmup, Early Stopping, W&B
-│
+│   └── experiments.json          # Master experiment registry and parameter presets
 ├── src/
-│   ├── tokenizers/
-│   │   ├── base.py                       # Interface abstrata (encode, decode, vocab_size)
-│   │   ├── char_tokenizer.py             # Extraído de stoi/itos (Notebooks 01, 03, 05, 06)
-│   │   └── bbpe.py                       # Extraído do ByteLevelBPETokenizer (Notebooks 02, 04)
-│   │
-│   ├── models/
-│   │   ├── layers/
-│   │   │   ├── attention.py              # Unificação de Head e MultiHeadAttention
-│   │   │   ├── feedforward.py            # Unificação do FeedForward (GELU vs ReLU)
-│   │   │   └── embeddings.py             # Positional + Shared Token Embedding Table
-│   │   ├── architectures/
-│   │   │   ├── bigram.py                 # Extraído de SimpleLanguageModel (Notebook 05)
-│   │   │   ├── minigpt.py                # Extraído de LanguageModel (Notebooks 02, 06)
-│   │   │   ├── minibert.py               # Extraído de BERTModel (Notebook 03)
-│   │   │   └── minit5.py                 # Extraído de MiniT5 (Notebooks 01, 04)
-│   │   └── factory.py                    # Builder dinâmico acoplado às configs YAML
-│   │
 │   ├── data/
-│   │   ├── causal_dataset.py             # Extraído de get_batch Causal (Notebooks 02, 06)
-│   │   ├── masked_dataset.py             # Extraído de get_batch MLM com 15% mask (Notebook 03)
-│   │   └── seq2seq_dataset.py            # Extraído de data_pairs e padding (Notebooks 01, 04)
-│   │
+│   │   ├── loader.py             # Data fetching, local caching, and dataset factory
+│   │   ├── causal_dataset.py     # Autoregressive sequence batcher
+│   │   ├── masked_dataset.py     # Stochastic 15% MLM batch generator
+│   │   └── seq2seq_dataset.py    # Teacher-forcing Seq2Seq batch generator
 │   ├── engine/
-│   │   ├── scheduler.py                  # Extraído de get_lr Cosine + Warmup (Notebooks 01, 02)
-│   │   ├── inference.py                  # Extraído de generate com Temp 0.7 e restore_sentence
-│   │   └── trainer.py                    # Loop desacoplado com W&B e Best Checkpoint logic
-│   └── train.py                          # CLI Runner universal
-```
-
-## Quickstart
-
-### 1. Installation
-
-```bash
-git clone [https://github.com/AdolphoIgor/transformer-mechanics.git](https://github.com/AdolphoIgor/transformer-mechanics.git)
-cd transformer-mechanics
-python -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
-
-```
-
-### 2. Running an Ablation Experiment
-
-```bash
-# MiniGPT with Byte-Level BPE, GELU, and Weight Tying
-PYTHONPATH=. python src/train.py \
-  --model_type minigpt \
-  --tokenizer_type bbpe \
-  --vocab_size 512 \
-  --activation GELU \
-  --weight_tying \
-  --temperature 0.7
-
-# MiniT5 Sequence-to-Sequence with Cross-Attention
-PYTHONPATH=. python src/train.py \
-  --model_type minit5 \
-  --tokenizer_type bbpe \
-  --vocab_size 512 \
-  --activation GELU \
-  --weight_tying
-
-```
+│   │   ├── inference.py          # Temperature-scaled autoregressive & Seq2Seq generation
+│   │   ├── scheduler.py          # Cosine Annealing with Linear Warmup
+│   │   └── trainer.py            # Headless training engine with W&B logging
+│   ├── models/
+│   │   ├── architectures/        # Bigram, MiniGPT, MiniBERT, and MiniT5
+│   │   ├── layers/               # AttentionHead, MultiHeadAttention, Blocks, Embeddings
+│   │   └── factory.py            # Dynamic model builder
+│   ├── tokenization/
+│   │   ├── base.py               # Abstract Tokenizer interface
+│   │   ├── bbpe.py               # Byte-Level BPE trainer and wrapper
+│   │   └── char_tokenizer.py     # Character-level tokenizer
+│   └── train.py                  # Interactive CLI selector & orchestrator
+├── notebooks/
+│   └── run_colab.ipynb           # Headless compute engine driver for cloud GPUs
+├── checkpoints/                  # Persisted best model snapshots (git-ignored)
+└── requirements.txt              # Core dependencies
